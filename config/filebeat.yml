@@ -1,0 +1,38 @@
+filebeat.inputs:
+- type: log
+  enabled: true
+  paths:
+    - /var/log/app/*.log
+    - /var/log/*.log
+  fields:
+    logtype: filebeat
+    source: file
+  fields_under_root: true
+
+- type: container
+  enabled: true
+  paths:
+    - '/var/lib/docker/containers/*/*.log'
+  processors:
+    - add_docker_metadata:
+        host: "unix:///var/run/docker.sock"
+
+output.http:
+  hosts: ["http://backend:8000"]
+  protocol: "http"
+  path: "/api/v1/logs/ingest"
+  headers:
+    Content-Type: "application/json"
+  format:
+    string: '{"logs": [%{[message]}]}'
+
+processors:
+  - add_host_metadata:
+      when.not.contains.tags: forwarded
+  - add_docker_metadata: ~
+  - add_kubernetes_metadata: ~
+
+logging.level: info
+logging.to_files: false
+
+
